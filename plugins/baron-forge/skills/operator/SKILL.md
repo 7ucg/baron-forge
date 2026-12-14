@@ -43,6 +43,8 @@ When a task matches an agent, spawn it immediately via the Agent tool. Don't do 
 | Refactor a module/function while keeping tests green | `baron-forge:refactor` |
 | cargo check / clippy / audit / Rust perf | `baron-forge:rust-analyst` |
 | Node.js / Baileys / Anthropic SDK issue or audit | `baron-forge:node-analyst` |
+| Dart/Flutter health check (analyze/test/format/null-safety) | `baron-forge:flutter-analyst` |
+| Live Frida instrumentation (pinning bypass, hook, dump decrypted buffer) | `baron-forge:frida-operator` |
 
 **When NOT to spawn an agent:** single-file surgical edit, quick grep/read answer, one-liner fix, interactive back-and-forth where you need Baron's input mid-task.
 
