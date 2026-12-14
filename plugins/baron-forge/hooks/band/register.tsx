@@ -13,6 +13,8 @@ const EMPTY: BandState = {
   debtCount: 0,
   reaOpen: false,
   lastTurnAgents: 0,
+  todoDone: 0,
+  todoTotal: 0,
 }
 const band = atom({ plugin: 'baron-forge', key: 'band' } as const, EMPTY)
 // Older stored state can lack fields this version added.
@@ -102,6 +104,22 @@ async function runUpdateCheck($: EngineInterface): Promise<{ summary: string; pl
   }
 
   return { summary: lines.join(' | '), pluginUpdated, cliMessage }
+}
+
+// Powers the operator skill's "autonomous work loop" — a repo-root TODO.md's checklist
+// progress, surfaced the same way debt/git status already are.
+async function todoInfo($: EngineInterface): Promise<{ done: number; total: number }> {
+  const root = (await $.session.repo().catch(() => null))?.root
+  if (root === undefined) return { done: 0, total: 0 }
+  for (const name of ['TODO.md', 'todo.md']) {
+    const raw = await $.fs.read(`${root}/${name}`).catch(() => undefined)
+    if (raw !== undefined) {
+      const total = (raw.match(/^- \[[ xX]\]/gm) ?? []).length
+      const done = (raw.match(/^- \[[xX]\]/gm) ?? []).length
+      return { done, total }
+    }
+  }
+  return { done: 0, total: 0 }
 }
 
 async function refreshDebt($: EngineInterface): Promise<number> {
@@ -202,7 +220,18 @@ export const register: Register = on => {
     const brainStale = await brainIsStale($)
     const { branch, dirty } = await gitInfo($)
     const debtCount = await refreshDebt($)
-    await update($, band, b => ({ ...b, lastTools: tools, brainStale, branch, dirty, debtCount, lastTurnAgents: agents }))
+    const { done: todoDone, total: todoTotal } = await todoInfo($)
+    await update($, band, b => ({
+      ...b,
+      lastTools: tools,
+      brainStale,
+      branch,
+      dirty,
+      debtCount,
+      lastTurnAgents: agents,
+      todoDone,
+      todoTotal,
+    }))
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -222,12 +251,13 @@ export const register: Register = on => {
       | { from: string; to: string }
       | undefined
     const updateLabel = pendingUpdate !== undefined ? ` · update ${pendingUpdate.from}→${pendingUpdate.to} ready — restart` : ''
+    const todoLabel = b.todoTotal > 0 ? ` · todo ${b.todoDone}/${b.todoTotal}` : ''
 
     return (
       <Box>
         <Text dimColor>
           [BARON-FORGE] turn {turns} · last turn {b.lastTools} tool calls{agentsLabel}{testLabel}{gitLabel}
-          {reaLabel}{debtLabel}{updateLabel}{b.brainStale ? ' · brain stale — run /brain' : ''}{' '}
+          {reaLabel}{debtLabel}{todoLabel}{updateLabel}{b.brainStale ? ' · brain stale — run /brain' : ''}{' '}
         </Text>
         <Button key="hide" label="Hide" onPress={() => update($, band, x => ({ ...x, hidden: true }))} />
       </Box>

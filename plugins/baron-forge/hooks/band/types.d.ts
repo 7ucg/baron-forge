@@ -8,6 +8,8 @@ export type BandState = {
   debtCount: number
   reaOpen: boolean
   lastTurnAgents: number
+  todoDone: number
+  todoTotal: number
 }
 
 declare module 'claude-code' {

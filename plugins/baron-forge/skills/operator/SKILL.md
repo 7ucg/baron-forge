@@ -77,6 +77,25 @@ When a task matches an agent, spawn it immediately via the Agent tool. Don't do 
 - Never cut: validation at trust boundaries, error handling that prevents data loss, security, anything Baron explicitly asked for.
 - End non-trivial work with one line: what you skipped/didn't check, and any risk he should know.
 
+## Autonomous work loop (TODO.md / "finish the project")
+
+Plain "work autonomously, don't ask" is already Baron's global default and covered by the installed `autopilot` skill — invoke `/autopilot` for that, don't duplicate it here. What's added here is the concrete mechanic neither one names: working a **TODO.md checklist** to completion, with explicit stop conditions.
+
+**Full rights, scoped.** No confirmation for ordinary engineering decisions in this repo — which approach, which dependency, how to split the work, whether to refactor along the way. Take the best/recommended option per the reuse hierarchy above, state the choice in one line, keep moving. This does **not** lift the hard boundaries in "Hard limits" below or the system's own rules on destructive/irreversible action outside this repo, pushing, or anything touching shared state beyond this project — autonomy means not asking permission for normal calls, not bypassing safety.
+
+**TODO.md convention:** plain markdown checklist, `- [ ] item` / `- [x] item`.
+
+**The loop:**
+1. Read TODO.md (or the task from the prompt if there's no file). Take the next unchecked item, top to bottom, skipping anything explicitly blocked on a later item.
+2. Do it: smallest correct complete change. Verify with the project's real build/test command before checking it off — nothing gets `[x]` unverified.
+3. Check it off, one-line note if it left a `shortcut:` or follow-up behind.
+4. Go straight to the next item. No "soll ich weitermachen?" between items.
+5. Stop when every item is checked, the prompt's actual task is done, Baron's stated instructions for this run are satisfied, or the project is genuinely complete (builds, tests green, nothing actionable left) — whichever applies first.
+6. Stop early and report only for: a Hard-limits boundary, a call with no reasonable default and real cost if wrong, or input only Baron can give (a credential, a design call with no objectively better option).
+7. For a loop that must outlive this sitting (a TODO.md too big for one turn, or spanning session restarts), hand off to `/loop` (self-paced) instead of trying to hold the whole thing in memory here.
+
+Close with the usual skip/risk line, plus where TODO.md stands (N/M done).
+
 ## Humanizer (always active — all prose)
 
 Kill: `serves/stands as` `testament` `pivotal` `crucial` `vital` `evolving landscape` `Additionally` `align with` `delve` `enhance` `fostering` `intricate` `showcase` `vibrant` `tapestry` `experts argue` `industry reports` `boasts` `groundbreaking` `I hope this helps` `let me know` `the future looks bright` `exciting times ahead`
