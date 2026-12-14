@@ -5,6 +5,12 @@ set -euo pipefail
 
 MEM_DIR="${BARON_FORGE_HOME:-$HOME/.claude/baron-forge}"
 MEM_FILE="$MEM_DIR/memory.md"
+ARCHIVE_FILE="$MEM_DIR/archive.md"
+LOCK_FILE="$MEM_DIR/.lock"
+# memory.md is global and shared by every session across every project — without a lock,
+# two sessions saving at once can race (one's read-modify-write mv clobbers the other's).
+ROTATE_THRESHOLD="${BARON_MEM_ROTATE_THRESHOLD:-300}"  # log lines before rotating
+ROTATE_KEEP="${BARON_MEM_ROTATE_KEEP:-150}"            # newest log lines kept in memory.md
 mkdir -p "$MEM_DIR"
 [ -f "$MEM_FILE" ] || printf '# Baron Forge Memory\n\n' > "$MEM_FILE"
 
@@ -13,6 +19,75 @@ ts() { date '+%Y-%m-%d %H:%M'; }
 # Resolve a working python (Windows ships a broken python3 app-exec alias).
 PY=""; for c in python3 python py; do if "$c" -c '' >/dev/null 2>&1; then PY="$c"; break; fi; done
 
+HAVE_FLOCK=0; command -v flock >/dev/null 2>&1 && HAVE_FLOCK=1
+
+# Runs "$@" holding an exclusive lock on LOCK_FILE (fd 9), so two sessions writing
+# memory.md at once can't race each other's read-modify-write. Falls back to unlocked
+# if flock isn't on PATH — keeps the script portable, losing the lock only matters
+# under real concurrency.
+with_lock() {
+  if [ "$HAVE_FLOCK" = 1 ]; then
+    ( flock -x -w 5 9 || true; "$@" ) 9>"$LOCK_FILE"
+  else
+    "$@"
+  fi
+}
+
+rotate_if_needed() {
+  local log_count
+  log_count=$(grep -c '^- \[' "$MEM_FILE" 2>/dev/null || echo 0)
+  [ "$log_count" -gt "$ROTATE_THRESHOLD" ] || return 0
+  "$PY" - "$MEM_FILE" "$ARCHIVE_FILE" "$ROTATE_THRESHOLD" "$ROTATE_KEEP" "$(ts)" <<'PYEOF'
+import sys
+mem_path, archive_path, threshold, keep, stamp = sys.argv[1:]
+keep = int(keep)
+lines = open(mem_path, encoding="utf-8").read().splitlines()
+logs = [l for l in lines if l.startswith("- [")]
+other = [l for l in lines if not l.startswith("- [")]
+cut = max(0, len(logs) - keep)
+old, new = logs[:cut], logs[cut:]
+if not old:
+    sys.exit(0)
+with open(mem_path, "w", encoding="utf-8") as f:
+    f.write("\n".join(other + new) + "\n")
+with open(archive_path, "a", encoding="utf-8") as f:
+    f.write(f"\n## archived {stamp}\n" + "\n".join(old) + "\n")
+print(f"rotated {len(old)} old entries to {archive_path}", file=sys.stderr)
+PYEOF
+}
+
+_do_save() {
+  printf -- '- [%s] %s\n' "$(ts)" "$1" >> "$MEM_FILE"
+  rotate_if_needed
+}
+
+_do_set() {
+  local key="$1" val="$2" tmp
+  tmp="$(mktemp)"
+  grep -v "^@${key}:" "$MEM_FILE" > "$tmp" || true
+  mv "$tmp" "$MEM_FILE"
+  printf '@%s: %s\n' "$key" "$val" >> "$MEM_FILE"
+}
+
+_do_unset() {
+  local key="$1" tmp
+  tmp="$(mktemp)"
+  grep -v "^@${key}:" "$MEM_FILE" > "$tmp" || true
+  mv "$tmp" "$MEM_FILE"
+}
+
+_do_forget() {
+  local pat="$1" tmp
+  tmp="$(mktemp)"
+  grep -vi -- "$pat" "$MEM_FILE" > "$tmp" || true
+  mv "$tmp" "$MEM_FILE"
+}
+
+_do_clear() {
+  cp "$MEM_FILE" "$MEM_DIR/memory-backup-$(date +%Y%m%d-%H%M%S).md" 2>/dev/null || true
+  printf '# Baron Forge Memory\n\n' > "$MEM_FILE"
+}
+
 cmd="${1:-show}"; shift || true
 
 case "$cmd" in
@@ -20,17 +95,28 @@ case "$cmd" in
     # baron-mem save "text"   (or pipe via stdin)
     text="${*:-$(cat)}"
     [ -n "$text" ] || { echo "nothing to save" >&2; exit 1; }
-    printf -- '- [%s] %s\n' "$(ts)" "$text" >> "$MEM_FILE"
+    with_lock _do_save "$text"
     echo "saved."
     ;;
   set)
     # baron-mem set KEY "value"  — upsert a keyed fact
     key="${1:?key}"; shift; val="$*"
-    tmp="$(mktemp)"
-    grep -v "^@${key}:" "$MEM_FILE" > "$tmp" || true
-    mv "$tmp" "$MEM_FILE"
-    printf '@%s: %s\n' "$key" "$val" >> "$MEM_FILE"
+    with_lock _do_set "$key" "$val"
     echo "set @$key."
+    ;;
+  unset)
+    # baron-mem unset KEY  — remove a keyed fact
+    key="${1:?key}"
+    with_lock _do_unset "$key"
+    echo "unset @$key."
+    ;;
+  forget)
+    # baron-mem forget PATTERN  — remove any line (log or fact) matching PATTERN
+    # (case-insensitive). Blunt by design — search first to see what will go.
+    pat="${*:?pattern}"
+    removed="$(grep -ci -- "$pat" "$MEM_FILE" 2>/dev/null || echo 0)"
+    with_lock _do_forget "$pat"
+    echo "forgot ${removed} matching line(s)."
     ;;
   get)
     key="${1:?key}"
@@ -42,6 +128,26 @@ case "$cmd" in
   search|grep)
     grep -i -- "${*:?pattern}" "$MEM_FILE" || { echo "no match" >&2; exit 1; }
     ;;
+  archive-search|archive-grep)
+    # Rotated-out log entries aren't recalled automatically — grep them explicitly,
+    # same convention as the .remember plugin's rotated slices.
+    [ -f "$ARCHIVE_FILE" ] || { echo "no archive yet" >&2; exit 1; }
+    grep -i -- "${*:?pattern}" "$ARCHIVE_FILE" || { echo "no match" >&2; exit 1; }
+    ;;
+  stats)
+    log_count=$(grep -c '^- \[' "$MEM_FILE" 2>/dev/null || echo 0)
+    fact_count=$(grep -c '^@' "$MEM_FILE" 2>/dev/null || echo 0)
+    mem_bytes=$(wc -c < "$MEM_FILE" 2>/dev/null | tr -d ' ')
+    if [ -f "$ARCHIVE_FILE" ]; then
+      arch_count=$(grep -c '^- \[' "$ARCHIVE_FILE" 2>/dev/null || echo 0)
+      arch_bytes=$(wc -c < "$ARCHIVE_FILE" 2>/dev/null | tr -d ' ')
+    else
+      arch_count=0; arch_bytes=0
+    fi
+    echo "memory.md:  $fact_count facts, $log_count log entries, ${mem_bytes}B"
+    echo "archive.md: $arch_count log entries, ${arch_bytes}B"
+    echo "rotation:   kicks in past $ROTATE_THRESHOLD log entries, keeps newest $ROTATE_KEEP"
+    ;;
   edit)
     "${EDITOR:-nano}" "$MEM_FILE"
     ;;
@@ -49,8 +155,8 @@ case "$cmd" in
     echo "$MEM_FILE"
     ;;
   clear)
-    printf '# Baron Forge Memory\n\n' > "$MEM_FILE"
-    echo "cleared."
+    with_lock _do_clear
+    echo "cleared (backup kept in $MEM_DIR)."
     ;;
   hook-recall)
     # UserPromptSubmit: turn counter + compact hint + memory recall.
@@ -202,11 +308,15 @@ baron-mem <cmd>
   show | load           print all memory
   save "text"           append a timestamped note (or pipe stdin)
   set KEY "value"       upsert a keyed fact (@KEY)
+  unset KEY             remove a keyed fact
   get KEY               read a keyed fact
-  search PATTERN        grep memory
+  search PATTERN        grep live memory
+  archive-search PAT    grep rotated-out old entries (see "stats")
+  forget PATTERN        remove any matching line, log or fact (search first)
+  stats                 fact/log counts, file sizes, rotation threshold
   edit                  open in \$EDITOR
   path                  print memory file path
-  clear                 wipe memory
+  clear                 wipe memory (keeps a timestamped backup)
   hook-inject           (internal) emit SessionStart context
   hook-recall           (internal) emit prompt-relevant memory (UserPromptSubmit)
 EOF
