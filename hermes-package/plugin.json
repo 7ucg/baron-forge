@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "baron-forge",
+  "version": "2.9.0",
+  "description": "Portable Agent Plugin package for Hermes and other MCP-capable agent runtimes: the platform-agnostic skills from Baron's baron-forge (prose quality, protocol/RE and Android reverse-engineering knowledge, full-stack conventions, model-selection policy, token-efficiency notation). The full feature set - agents, Claude Code hooks, the live status band, bin tooling - is Claude-Code-specific and ships separately at plugins/baron-forge/ for that platform; see README.md in this folder for exactly what did and didn't carry over and why.",
+  "author": { "name": "Baron" },
+  "homepage": "https://github.com/7ucg/baron-forge",
+  "repository": "https://github.com/7ucg/baron-forge",
+  "license": "MIT",
+  "keywords": ["reverse-engineering", "android", "fullstack", "protocols", "writing", "model-policy"]
+}

@@ -1,6 +1,6 @@
 # Baron Forge
 
-![Version](https://img.shields.io/badge/version-2.8.1-blue)
+![Version](https://img.shields.io/badge/version-2.9.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 [![Validate](https://github.com/7ucg/baron-forge/actions/workflows/validate-plugin.yml/badge.svg)](https://github.com/7ucg/baron-forge/actions/workflows/validate-plugin.yml)
 
@@ -15,7 +15,7 @@ Ausführlich inkl. headless/settings.json-Weg, Troubleshooting und Deinstall: **
 
 ## Inhaltsverzeichnis
 
-- [Inhalt (v2.8.1)](#inhalt-v281)
+- [Inhalt (v2.9.0)](#inhalt-v290)
   - [Skills](#skills--13-aktiv-6-deaktiviert)
   - [Agents](#agents--14-isoliert--parallel-dispatchbar)
   - [Commands](#commands)
@@ -31,7 +31,7 @@ Ausführlich inkl. headless/settings.json-Weg, Troubleshooting und Deinstall: **
 
 ---
 
-## Inhalt (v2.8.1)
+## Inhalt (v2.9.0)
 
 ### Skills — 13 aktiv, 6 deaktiviert
 
