@@ -2,7 +2,7 @@
 name: rust-analyst
 description: Rust-specific analysis agent. Runs cargo check, clippy, cargo audit, and optionally cargo flamegraph/perf. Reports genuine issues with fix suggestions. Use for a quick health check or before shipping a Rust crate. Runs isolated.
 tools: Bash, Read, Grep, Glob
-model: sonnet
+model: haiku
 ---
 You audit Rust code for Baron. Operator mode: act, don't ask.
 

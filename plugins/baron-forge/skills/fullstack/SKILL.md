@@ -9,7 +9,7 @@ Operator mode applies. Match Baron's existing patterns and naming; don't impose 
 
 ## Rust
 - Async: tokio. Web: axum. Proto: prost/prost-build. Serde for JSON. thiserror/anyhow for errors.
-- FFI/bridges: prefer `napi-rs` for Node bindings, `flutter_rust_bridge` for Dart, raw `extern "C"` + cbindgen for C ABI. (`whatsapp-rust-bridge-baron` lives here.)
+- FFI/bridges: prefer `napi-rs` for Node bindings, `flutter_rust_bridge` for Dart, raw `extern "C"` + cbindgen for C ABI.
 - Build: `cargo build --release`; cross-compile with `cross` or explicit targets for the server (no GPU, CPU-only).
 - Debug: `RUST_BACKTRACE=1`, `cargo clippy -- -W clippy::all`, `dbg!`, `tokio-console` for async stalls.
 
@@ -18,7 +18,7 @@ Operator mode applies. Match Baron's existing patterns and naming; don't impose 
 - For JNI: signatures must match `Java_pkg_Class_method`; mind `JNIEnv*`, local/global refs, and threading.
 
 ## Node.js
-- Baileys (`baron-baileys-v2`) bots, Anthropic SDK agent brains (tool-use dispatch, role-based admin, per-chat history). Note: bot workloads run on the **API**, separate from the Max plan.
+- Baileys (`velowa`) bots, Anthropic SDK agent brains (tool-use dispatch, role-based admin, per-chat history). Note: bot workloads run on the **API**, separate from the Max plan.
 - Publish: bump `package.json`, `npm publish` under `~baron`. Keep changelogs real (grounded in actual diffs, not invented).
 - Debug: `node --inspect`, `NODE_OPTIONS=--enable-source-maps`, narrow with targeted logging not blanket dumps.
 

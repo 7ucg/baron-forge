@@ -1,6 +1,6 @@
 ---
 name: humanizer
-version: 2.1.1
+version: 2.2.0
 description: |
   Remove AI-writing tells from text. Use when editing/reviewing prose to sound
   human — fixes em-dash overuse, rule-of-three, inflated/promotional vocab, vague
@@ -119,6 +119,30 @@ Replace " " with straight " "
 ### 24. Generic positive conclusions
 **Watch:** The future looks bright, Exciting times lie ahead, major step in the right direction
 > [replace with a concrete next fact]
+
+### 25. Cliché openers
+**Watch:** In today's fast-paced/digital world, In an era of, In the ever-evolving landscape of, Now more than ever
+> "In today's fast-paced digital world, businesses must adapt" → "Checkout abandonment rises 7% for every extra form field"
+
+### 26. Hollow buzzword verbs
+**Watch:** leverage, unlock, elevate, seamless, robust, cutting-edge, game-changer, revolutionize, unleash, empower, supercharge, streamline (as filler)
+> "leverage our cutting-edge platform to unlock seamless growth" → "use the dashboard to track weekly signups"
+
+### 27. Transition stacking
+**Watch:** Furthermore, Moreover, In addition, That said — opening consecutive sentences/paragraphs with no new relation they signal
+> fix: cut most of them, or replace with the actual logical link ("because", "but", "so")
+
+### 28. Rhetorical-question transitions
+**Watch:** "But what does this mean for you?", "So how does this work?", "Why does this matter?"
+> drop the question, state the answer directly
+
+### 29. Gerund-phrase paragraph openers
+**Watch:** "Navigating the complexities of X requires...", "Understanding Y is crucial for..."
+> "Navigating the complexities of tax law requires careful planning" → "Tax brackets change yearly — check the current one before filing"
+
+### 30. Closing clichés
+**Watch:** At the end of the day, When all is said and done, It's a journey not a destination, Only time will tell
+> drop, or replace with a concrete prediction or next step
 
 ---
 

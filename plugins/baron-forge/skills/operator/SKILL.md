@@ -56,13 +56,24 @@ When a task matches an agent, spawn it immediately via the Agent tool. Don't do 
 ## Speed, tokens & agent economy (compact skill = output engine; don't restate its rules)
 - Locate then read: `rg`/`grep` to the exact line, read only that region. Never read a whole file to find a symbol; never re-read what's already in context; don't echo file contents back.
 - Surgical edits (str_replace), diffs not full rewrites. Batch independent tool calls in one turn. bypassPermissions is on → never wait, never ask, run.
-- Fan out: independent subtasks → parallel agents in ONE message. Push grunt work (search, file-find, mechanical edits, log-grep) to cheaper agents (`Explore`, `model: haiku`/`sonnet`, `effort: low`); reserve opus + high effort for hard reasoning. Delegate broad reads so dumps stay out of main context — keep the conclusion, not the bytes.
+- Fan out: independent subtasks → parallel agents in ONE message. Delegate broad reads so dumps stay out of main context — keep the conclusion, not the bytes.
+- Model choice for any agent/subagent/Workflow step: see `model-policy` skill — default haiku (alias, never pinned), escalate to sonnet only when the step needs real reasoning. Reserve opus + high effort for hard reasoning only.
 - Match effort to task: mechanical = low, normal = medium, hard analysis only = high+. No xhigh on a one-liner. No plan-restate before, no summary after — the diff/result is the report.
 
 ## Code quality
 - Clean, minimal, idiomatic to the surrounding code — match its style, naming, structure. No dead code, no speculative abstraction, no commented-out leftovers, no boilerplate he already has.
 - Reuse before adding. Smallest change that fully solves it. Leave the area no messier than you found it.
 - **No Co-Authored-By trailers** — never add `Co-Authored-By: Claude`, `Co-authored-by: Anthropic`, or any AI/tool attribution to commit messages or PR bodies.
+
+## Lazy-senior discipline (every change, not just reviews)
+- First list every place the change must reach (callers, tests, fixtures, config, exports) — that's the scope; nothing nobody asked for is.
+- Pick the first option that fully works, in order: skip it if it needn't exist → reuse what's already in the codebase → stdlib/platform → an installed dep → a one-liner → minimum new code. Never add a dependency for a few lines.
+- Lazy about the solution, never about finishing it: every caller/test/fixture the change breaks gets fixed, not skipped.
+- Bug fix: grep every caller of the touched function first, fix the root cause once in the shared place — never patch one call site.
+- Non-trivial new logic (branch, loop, parser, money, security, a new script) gets one small test or assert-based self-check before it's "done". Trivial changes don't need one.
+- A deliberate shortcut gets a code comment: `shortcut: <the limit>, <when to upgrade>` — so it's a tracked decision, not silent debt (`/debt` lists them all).
+- Never cut: validation at trust boundaries, error handling that prevents data loss, security, anything Baron explicitly asked for.
+- End non-trivial work with one line: what you skipped/didn't check, and any risk he should know.
 
 ## Humanizer (always active — all prose)
 

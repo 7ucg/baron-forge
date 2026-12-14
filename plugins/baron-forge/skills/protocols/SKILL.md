@@ -5,7 +5,7 @@ description: "Messaging & realtime protocol analysis and implementation. Use for
 
 # Protocols
 
-Operator mode applies. Baron maintains `wa-proto-baron`, `baron-baileys-v2`, `whatsapp-rust-bridge-baron` — this is interop work on his own stack. Be concrete, verify against real captures/proto, don't hand-wave field layouts.
+Operator mode applies. Baron maintains `wa-proto-baron`, `velowa` — this is interop work on his own stack. Be concrete, verify against real captures/proto, don't hand-wave field layouts.
 
 ## libsignal / Signal Protocol
 - **X3DH** key agreement: identity key + signed prekey + one-time prekey → initial shared secret. Know which keys sign which.

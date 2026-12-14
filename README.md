@@ -2,16 +2,17 @@
 
 Globales Claude-Code-Plugin. Operator-Persona (knapp, entscheidet, führt aus), persistentes Memory, automatische Agent-Auswahl, Projekt-Brain-Injektion, und konsequente Token-Einsparung durch Fast-Path-Hooks.
 
-## Inhalt (v2.0.0)
+## Inhalt (v2.1.0)
 
-### Skills — 10 aktiv, 6 deaktiviert
+### Skills — 11 aktiv, 6 deaktiviert
 
 | Skill | Funktion |
 |-------|----------|
-| **operator** | Verhaltensbasis: deutsch by default, handeln statt fragen, Agent-Dispatch-Tabelle, Humanizer immer aktiv |
+| **operator** | Verhaltensbasis: deutsch by default, handeln statt fragen, Agent-Dispatch-Tabelle, Lazy-Senior-Disziplin (kleinste Änderung, `shortcut:`-Ledger, Skip/Risk-Zeile), Humanizer immer aktiv |
+| **model-policy** | Modellwahl für Agents/Workflows: Default haiku (Alias, nie gepinnt), Eskalation auf sonnet nur bei echtem Reasoning-Bedarf |
 | **compact** | Token-Effizienz: Tier-Notation, Diffs statt Full-Files, refs zu Batch-API/LLMLingua/Caching |
 | **memory** | Markdown-Store, auto-recall, proaktives Speichern |
-| **reverse-engineering** | APK/DEX/smali, jadx/apktool, .so/native, Flutter/RN, Frida |
+| **reverse-engineering** | rea (MCP) als Primär-Tool, CLI (apktool/jadx/ghidra/frida) nur als Fallback für Rebuild/Patch |
 | **protocols** | libsignal (X3DH/Double Ratchet), WhatsApp (Noise/binary-XMPP/wa-proto), protobuf, WebSocket/stanza |
 | **fullstack** | Rust/C/Node/Dart-Flutter/React, Cross-Bridges (napi/frb), npm publish |
 | **commit-work** | Conventional Commits, logisches Splitten, kein Co-Authored-By |
@@ -42,7 +43,7 @@ Automatische Auswahl über die Dispatch-Tabelle im `operator`-Skill — kein man
 
 ### Commands
 
-`/mem-save` `/mem-load` `/mem-set` `/re` `/fix` `/proto-decode` `/brain`
+`/mem-save` `/mem-load` `/mem-set` `/re` `/fix` `/proto-decode` `/brain` `/debt`
 
 ### Hooks — vollautomatisch
 
@@ -62,6 +63,10 @@ Automatische Auswahl über die Dispatch-Tabelle im `operator`-Skill — kein man
 `baron-mem` · `baron-guard` · `baron-quality` · `baron-bash-check` · `baron-brain` · `baron-secret` · `baron-stack` · `baron-doctor`
 
 Self-Check: `bash bin/baron-doctor`
+
+### Band (UI über dem Prompt)
+
+`hooks/band/register.tsx` — eine Mod-Komponente (Claude-Code-eigenes Plugin-UI-Framework, kein externes Tool), zeigt `[BARON-FORGE]` mit Turn-Count, Tool-Calls des letzten Turns und einer Warnung bei verwaistem `.baron-brain.md` (`brain stale — run /brain`), ausblendbar per Button. State läuft über `atom`/`read`/`update` (`claude-code`-Modul), Typ-Contract in `hooks/band/types.d.ts`. Check: `claude plugin validate plugins/baron-forge`.
 
 ---
 
