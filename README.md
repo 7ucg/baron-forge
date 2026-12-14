@@ -1,6 +1,6 @@
 # Baron Forge
 
-![Version](https://img.shields.io/badge/version-2.6.0-blue)
+![Version](https://img.shields.io/badge/version-2.8.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 [![Validate](https://github.com/7ucg/baron-forge/actions/workflows/validate-plugin.yml/badge.svg)](https://github.com/7ucg/baron-forge/actions/workflows/validate-plugin.yml)
 
@@ -15,7 +15,7 @@ Ausführlich inkl. headless/settings.json-Weg, Troubleshooting und Deinstall: **
 
 ## Inhaltsverzeichnis
 
-- [Inhalt (v2.6.0)](#inhalt-v260)
+- [Inhalt (v2.8.0)](#inhalt-v280)
   - [Skills](#skills--13-aktiv-6-deaktiviert)
   - [Agents](#agents--14-isoliert--parallel-dispatchbar)
   - [Commands](#commands)
@@ -31,16 +31,16 @@ Ausführlich inkl. headless/settings.json-Weg, Troubleshooting und Deinstall: **
 
 ---
 
-## Inhalt (v2.6.0)
+## Inhalt (v2.8.0)
 
 ### Skills — 13 aktiv, 6 deaktiviert
 
 | Skill | Funktion |
 |-------|----------|
-| **operator** | Verhaltensbasis: deutsch by default, handeln statt fragen, Agent-Dispatch-Tabelle, Lazy-Senior-Disziplin (kleinste Änderung, `shortcut:`-Ledger, Skip/Risk-Zeile), Humanizer immer aktiv |
+| **operator** | Verhaltensbasis: deutsch by default, handeln statt fragen, Agent-Dispatch-Tabelle, Lazy-Senior-Disziplin (kleinste Änderung, `shortcut:`-Ledger, Skip/Risk-Zeile), autonomer TODO.md-Loop (volle Rechte für gewöhnliche Entscheidungen, Hard-Limits bleiben), Humanizer immer aktiv |
 | **model-policy** | Modellwahl für Agents/Workflows: Default haiku (Alias, nie gepinnt), Eskalation auf sonnet nur bei echtem Reasoning-Bedarf |
 | **compact** | Token-Effizienz: Tier-Notation, Diffs statt Full-Files, refs zu Batch-API/LLMLingua/Caching |
-| **memory** | Markdown-Store, auto-recall, proaktives Speichern |
+| **memory** | Markdown-Store, auto-recall, proaktives Speichern, auto-rotation + Archiv-Suche, flock-geschützt gegen parallele Sessions |
 | **reverse-engineering** | rea (MCP) als Primär-Tool, CLI (apktool/jadx/ghidra/frida) nur als Fallback für Rebuild/Patch; Tool-Discovery-Caching, Evidence-Export-Logging, No-Fanout-Guard gegen Workflow/Agent-Schwärme |
 | **protocols** | libsignal (X3DH/Double Ratchet), WhatsApp (Noise/binary-XMPP/wa-proto), protobuf, WebSocket/stanza |
 | **fullstack** | Rust/C/Node/Dart-Flutter/React, Cross-Bridges (napi/frb), npm publish |
@@ -101,7 +101,7 @@ Self-Check: `bash bin/baron-doctor`
 
 `hooks/band/register.tsx` — eine Mod-Komponente (Claude-Code-eigenes Plugin-UI-Framework, kein externes Tool). State über `atom`/`read`/`update` (`claude-code`-Modul), Typ-Contract in `hooks/band/types.d.ts`. Check: `claude plugin validate plugins/baron-forge`.
 
-- **Statuszeile über dem Prompt**: `[BARON-FORGE]` mit Turn-Count, Tool-Calls des letzten Turns, Agent-Spawns des letzten Turns, Test-Status (`tests pass/fail`, erkannt an npm/cargo/pytest/flutter/dart-test-Kommandos), Git-Branch + Dirty-Count (`$.vcs.detect`/`$.vcs.status`, ohne Bash-Call), `rea open`-Flag solange eine Binary-Session offen ist, `N debt`-Count (derselbe `shortcut:`-Grep wie `/debt`, einmal pro Turn), Warnung bei verwaistem `.baron-brain.md`. Ausblendbar per Button.
+- **Statuszeile über dem Prompt**: `[BARON-FORGE]` mit Turn-Count, Tool-Calls des letzten Turns, Agent-Spawns des letzten Turns, Test-Status (`tests pass/fail`, erkannt an npm/cargo/pytest/flutter/dart-test-Kommandos), Git-Branch + Dirty-Count (`$.vcs.detect`/`$.vcs.status`, ohne Bash-Call), `rea open`-Flag solange eine Binary-Session offen ist, `N debt`-Count (derselbe `shortcut:`-Grep wie `/debt`, einmal pro Turn), `todo N/M`-Fortschritt aus einer `TODO.md`/`todo.md` im Repo-Root (treibt den autonomen Work-Loop aus der operator-Skill), Warnung bei verwaistem `.baron-brain.md`. Ausblendbar per Button.
 - **Toast bei Deny**: Bash-Call von `baron-guard` o.ä. blockiert → Toast mit Begründung statt stillem Fehlschlag.
 - **Toast bei Test-Recovery**: Testlauf wechselt fail → pass → `Tests green again.`
 - **Toast bei Workflow-Start**: erinnert, dass Workflow/Agent-Fanout ein bewusstes Opt-in sein soll (no-fanout-Regel aus der reverse-engineering-Skill), statt nur Prosa zu bleiben.
@@ -109,7 +109,7 @@ Self-Check: `bash bin/baron-doctor`
 - **Pane**: `/baron-debt-pane` öffnet eine live Seitenleiste mit allen `shortcut:`-Markern (dieselbe Quelle wie `/debt`).
 - **Auto-Update-Check**: bei `session.start`, höchstens alle 6h (Cooldown über `$.store`, plugin-/sessionübergreifend), läuft `claude plugin marketplace update` → `claude plugin update baron-forge@... -y --json` → `claude update`. Holt nur, was der Git-Remote schon hat — committed/pusht nie etwas selbst. Findet der Plugin-Update tatsächlich eine neue Version, landet `{from, to}` in `$.store` und erscheint als `update X→Y ready — restart` im Band, bis die nächste Session die neue Version tatsächlich geladen hat (geprüft über `$.plugin.root`). Manuell/sofort: `/baron-update`.
 
-Bewusst nicht gebaut: `$.store`/`model.classify` würden bestehende Systeme duplizieren (baron-mem, die statische Dispatch-Tabelle) bzw. zusätzliche Modellaufrufe pro Turn kosten — widerspricht dem Token-Sparziel.
+`$.store` wird inzwischen genutzt (Update-Cooldown/-Pending, s.o.) — bewusst weiterhin nicht gebaut: `model.classify` für Agent-Routing würde einen zusätzlichen Modellaufruf pro Prompt kosten, widerspricht dem Token-Sparziel.
 
 ### CI
 

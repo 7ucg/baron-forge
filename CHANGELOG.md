@@ -2,6 +2,19 @@
 
 All notable changes to the baron-forge plugin. Versions match `plugins/baron-forge/.claude-plugin/plugin.json`.
 
+## 2.8.0
+
+- New: `operator` skill's autonomous work loop. Covers the one thing neither Baron's global "work autonomously" default nor the installed `autopilot` skill names as a mechanism — working a `TODO.md` checklist to completion, with concrete stop conditions (every item checked, the prompt's task done, stated instructions satisfied, or the project genuinely complete) and an explicit statement that "full rights" means not asking for ordinary engineering calls, not lifting the Hard-limits boundary.
+- Band row gains `todo N/M` when a `TODO.md`/`todo.md` exists at the repo root, computed the same way debt/git status already are.
+- Fixed a stale doc claim in README's Band section: it said `$.store` was "deliberately not built" — it has been in active use since 2.6.0's update check. Corrected.
+
+## 2.7.0
+
+- `baron-mem` fixed a real correctness bug: concurrent writes (two sessions calling `set`/`save` at once, which can happen since memory is global across projects) could race and silently lose one write. Every write path is now wrapped in an `flock`-held critical section (falls back to unlocked if `flock` is missing). Verified with 30 concurrent `set` calls — all 30 survived; none did before the fix.
+- `baron-mem` gains automatic rotation: past 300 log entries it moves the oldest down to `archive.md`, keeping the newest 150 plus all keyed facts in `memory.md` — so the SessionStart injection stays bounded instead of growing forever. New `archive-search` to grep the rotated-out history, mirroring the `.remember` plugin's own "rotated slices aren't injected, grep them" convention.
+- New commands: `unset KEY` (remove a keyed fact), `forget PATTERN` (remove any matching line), `stats` (fact/log counts and file sizes). `clear` now backs up to a timestamped file before wiping instead of being irreversible.
+- `memory` skill documents all of the above, plus the distinction from the `.remember` plugin (global durable facts vs. a per-repo rotated session log) so the two aren't conflated.
+
 ## 2.6.0
 
 - Fixed: every `bin/*` script was tracked in git as non-executable (644) — including `baron-doctor` itself. Hooks invoke them via `bash <path>` so this never broke anything at runtime, but `baron-doctor` (the plugin's own self-check) correctly flagged it. `chmod +x` applied to all of them.
