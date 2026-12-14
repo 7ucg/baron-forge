@@ -115,6 +115,8 @@ Strip: docstrings, inline comments, implementation bodies, imports (unless direc
 For AI pipeline / agent design: prompt caching + LLMLingua-2 input compression + Batch API = default stack for any non-trivial AI workload.
 → ref: `references/batch-api.md`, `references/llmlingua-usage.md`, `references/ast-trimming.md`
 
+Model choice (which agent/step runs on what) is a separate axis from compression — see the `model-policy` skill: haiku by default, sonnet only for genuine reasoning steps.
+
 ---
 
 ## When compact is active — behavioral rules
