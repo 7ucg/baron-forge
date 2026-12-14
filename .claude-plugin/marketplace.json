@@ -1,6 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "baron-forge-marketplace",
+  "description": "Baron's personal Claude Code marketplace, hosting the baron-forge plugin.",
   "owner": {
     "name": "Baron",
     "url": "https://github.com/7ucg/baron-forge"
