@@ -61,25 +61,42 @@ _do_save() {
   rotate_if_needed
 }
 
-_do_set() {
-  local key="$1" val="$2" tmp
+# key is an identifier, not a pattern — match it as a literal line prefix (awk substr,
+# no regex at all) so a key with regex metacharacters (`.`, `*`, `[`...) can't make the
+# filter match the wrong lines or error out.
+_filter_out_key() {
+  local key="$1" tmp rc=0
   tmp="$(mktemp)"
-  grep -v "^@${key}:" "$MEM_FILE" > "$tmp" || true
+  awk -v k="@${key}:" 'substr($0, 1, length(k)) != k' "$MEM_FILE" > "$tmp" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    rm -f "$tmp"
+    echo "could not filter memory.md (awk exit $rc) — left untouched" >&2
+    return 1
+  fi
   mv "$tmp" "$MEM_FILE"
+}
+
+_do_set() {
+  local key="$1" val="$2"
+  _filter_out_key "$key" || return 1
   printf '@%s: %s\n' "$key" "$val" >> "$MEM_FILE"
 }
 
 _do_unset() {
-  local key="$1" tmp
-  tmp="$(mktemp)"
-  grep -v "^@${key}:" "$MEM_FILE" > "$tmp" || true
-  mv "$tmp" "$MEM_FILE"
+  _filter_out_key "$1"
 }
 
 _do_forget() {
-  local pat="$1" tmp
+  # pat is a real search pattern by design (forget's whole point) — grep stays, but a
+  # malformed one must abort instead of mv-ing an empty/partial result over memory.md.
+  local pat="$1" tmp rc=0
   tmp="$(mktemp)"
-  grep -vi -- "$pat" "$MEM_FILE" > "$tmp" || true
+  grep -vi -- "$pat" "$MEM_FILE" > "$tmp" || rc=$?
+  if [ "$rc" -ge 2 ]; then
+    rm -f "$tmp"
+    echo "forget failed: invalid pattern — memory.md left untouched" >&2
+    return 1
+  fi
   mv "$tmp" "$MEM_FILE"
 }
 
@@ -120,7 +137,8 @@ case "$cmd" in
     ;;
   get)
     key="${1:?key}"
-    grep "^@${key}:" "$MEM_FILE" || { echo "no @$key" >&2; exit 1; }
+    awk -v k="@${key}:" 'substr($0, 1, length(k)) == k { f = 1; print } END { exit f ? 0 : 1 }' "$MEM_FILE" \
+      || { echo "no @$key" >&2; exit 1; }
     ;;
   show|load|cat)
     cat "$MEM_FILE"

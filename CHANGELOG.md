@@ -2,6 +2,10 @@
 
 All notable changes to the baron-forge plugin. Versions match `plugins/baron-forge/.claude-plugin/plugin.json`.
 
+## 2.8.1
+
+- Security fix in `baron-mem` (flagged by automated review after the 2.7.0 commit): `set`/`unset`/`get` interpolated the key into a `grep` regex unescaped, and the `grep -v ... || true; mv` pattern meant a key with regex metacharacters (`evil[`, `a.*b`, ...) could make the filter match the wrong lines or error out — and on error, `|| true` swallowed it and `mv` overwrote `memory.md` with an empty/partial result, destroying it. `forget`'s grep stayed (its pattern semantics are the whole point) but got the same exit-code guard. Fixed: key-based filtering now does a literal prefix comparison in `awk` (no regex at all), and no `mv` ever runs unless the filter step actually succeeded. Verified with the exact failing inputs — `evil[`, `a.*b`, an invalid `forget` pattern — none of them touch the file anymore; re-ran the 30-concurrent-write test to confirm the earlier locking fix still holds.
+
 ## 2.8.0
 
 - New: `operator` skill's autonomous work loop. Covers the one thing neither Baron's global "work autonomously" default nor the installed `autopilot` skill names as a mechanism — working a `TODO.md` checklist to completion, with concrete stop conditions (every item checked, the prompt's task done, stated instructions satisfied, or the project genuinely complete) and an explicit statement that "full rights" means not asking for ordinary engineering calls, not lifting the Hard-limits boundary.
