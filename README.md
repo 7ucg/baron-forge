@@ -2,7 +2,7 @@
 
 Globales Claude-Code-Plugin. Operator-Persona (knapp, entscheidet, führt aus), persistentes Memory, automatische Agent-Auswahl, Projekt-Brain-Injektion, und konsequente Token-Einsparung durch Fast-Path-Hooks.
 
-## Inhalt (v2.1.0)
+## Inhalt (v2.2.0)
 
 ### Skills — 11 aktiv, 6 deaktiviert
 
@@ -66,7 +66,16 @@ Self-Check: `bash bin/baron-doctor`
 
 ### Band (UI über dem Prompt)
 
-`hooks/band/register.tsx` — eine Mod-Komponente (Claude-Code-eigenes Plugin-UI-Framework, kein externes Tool), zeigt `[BARON-FORGE]` mit Turn-Count, Tool-Calls des letzten Turns und einer Warnung bei verwaistem `.baron-brain.md` (`brain stale — run /brain`), ausblendbar per Button. State läuft über `atom`/`read`/`update` (`claude-code`-Modul), Typ-Contract in `hooks/band/types.d.ts`. Check: `claude plugin validate plugins/baron-forge`.
+`hooks/band/register.tsx` — eine Mod-Komponente (Claude-Code-eigenes Plugin-UI-Framework, kein externes Tool). State über `atom`/`read`/`update` (`claude-code`-Modul), Typ-Contract in `hooks/band/types.d.ts`. Check: `claude plugin validate plugins/baron-forge`.
+
+- **Statuszeile über dem Prompt**: `[BARON-FORGE]` mit Turn-Count, Tool-Calls des letzten Turns, Test-Status (`tests pass/fail`, erkannt an npm/cargo/pytest/flutter/dart-test-Kommandos), Git-Branch + Dirty-Count (`$.vcs.detect`/`$.vcs.status`, ohne Bash-Call), Warnung bei verwaistem `.baron-brain.md`. Ausblendbar per Button.
+- **Toast bei Deny**: Bash-Call von `baron-guard` o.ä. blockiert → Toast mit Begründung statt stillem Fehlschlag.
+- **Toast bei Test-Recovery**: Testlauf wechselt fail → pass → `Tests green again.`
+- **Statuszeile bei offener rea-Session**: `mcp__rea__open_binary`/`close_binary` setzen/löschen `rea: binary session open`.
+- **ContextMenu**: Rechtsklick auf Codeblock/markierten Text im Transkript → Button "Analyze with rea" füllt den Prompt mit einer RE-Analyse-Anfrage für den Snippet.
+- **Pane**: `/baron-debt-pane` öffnet eine live Seitenleiste mit allen `shortcut:`-Markern (dieselbe Quelle wie `/debt`).
+
+Bewusst nicht gebaut: `$.store`/`model.classify` würden bestehende Systeme duplizieren (baron-mem, die statische Dispatch-Tabelle) bzw. zusätzliche Modellaufrufe pro Turn kosten — widerspricht dem Token-Sparziel.
 
 ---
 
