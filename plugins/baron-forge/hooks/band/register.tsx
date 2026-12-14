@@ -3,7 +3,17 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { BandState } from './types'
 
-const EMPTY: BandState = { lastTools: 0, brainStale: false, hidden: false, testState: 'none', branch: '', dirty: 0 }
+const EMPTY: BandState = {
+  lastTools: 0,
+  brainStale: false,
+  hidden: false,
+  testState: 'none',
+  branch: '',
+  dirty: 0,
+  debtCount: 0,
+  reaOpen: false,
+  lastTurnAgents: 0,
+}
 const band = atom({ plugin: 'baron-forge', key: 'band' } as const, EMPTY)
 // Older stored state can lack fields this version added.
 const loadBand = async ($: EngineInterface): Promise<BandState> => ({ ...EMPTY, ...(await read($, band)) })
@@ -36,22 +46,98 @@ async function gitInfo($: EngineInterface): Promise<{ branch: string; dirty: num
   return { branch: copy.branch ?? '', dirty }
 }
 
-async function refreshDebt($: EngineInterface): Promise<void> {
+const UPDATE_COOLDOWN_MS = 6 * 60 * 60 * 1000
+type PendingPluginUpdate = { from: string; to: string }
+
+// Pure bookkeeping across sessions/repos — not a duplicate of baron-mem (that's Baron's
+// project memory, this is the mod's own "did we already check/apply" state).
+async function clearSatisfiedPending($: EngineInterface): Promise<void> {
+  const pending = (await $.store.get('updatePending').catch(() => undefined)) as PendingPluginUpdate | undefined
+  if (pending === undefined) return
+  let runningVersion: string | undefined
+  try {
+    const raw = await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`)
+    runningVersion = JSON.parse(raw).version
+  } catch {
+    runningVersion = undefined
+  }
+  if (runningVersion === pending.to) await $.store.delete('updatePending').catch(() => undefined)
+}
+
+// Runs the actual update: marketplace refresh (pulls what the git remote already has —
+// never commits/pushes anything itself), the plugin cache update, and the Claude Code CLI's
+// own `claude update`. Each call is time-bounded so a flaky network never hangs session.start.
+async function runUpdateCheck($: EngineInterface): Promise<{ summary: string; pluginUpdated?: PendingPluginUpdate; cliMessage?: string }> {
+  const lines: string[] = []
+
+  const mkt = await $.process
+    .run(['claude', 'plugin', 'marketplace', 'update', 'baron-forge-marketplace'], { timeoutMs: 10000 })
+    .catch(() => undefined)
+  if (mkt !== undefined) lines.push(`marketplace: ${(mkt.stdout || mkt.stderr).trim().split('\n').filter(Boolean).pop() ?? 'ok'}`)
+
+  let pluginUpdated: PendingPluginUpdate | undefined
+  const upd = await $.process
+    .run(['claude', 'plugin', 'update', 'baron-forge@baron-forge-marketplace', '-y', '--json'], { timeoutMs: 10000 })
+    .catch(() => undefined)
+  if (upd !== undefined) {
+    let parsed: { oldVersion?: string; newVersion?: string; message?: string } = {}
+    try {
+      parsed = JSON.parse(upd.stdout.trim())
+    } catch {
+      parsed = {}
+    }
+    lines.push(`plugin: ${parsed.message ?? (upd.stdout.trim() || 'no output')}`)
+    if (parsed.oldVersion !== undefined && parsed.newVersion !== undefined && parsed.oldVersion !== parsed.newVersion) {
+      pluginUpdated = { from: parsed.oldVersion, to: parsed.newVersion }
+    }
+  }
+
+  let cliMessage: string | undefined
+  const cli = await $.process.run(['claude', 'update'], { timeoutMs: 15000 }).catch(() => undefined)
+  if (cli !== undefined) {
+    const out = (cli.stdout || cli.stderr).trim()
+    const last = out.split('\n').filter(Boolean).pop() ?? 'no output'
+    lines.push(`cli: ${last}`)
+    if (!/up to date/i.test(out)) cliMessage = last
+  }
+
+  return { summary: lines.join(' | '), pluginUpdated, cliMessage }
+}
+
+async function refreshDebt($: EngineInterface): Promise<number> {
   const root = (await $.session.repo().catch(() => null))?.root ?? (await $.session.cwd().catch(() => '.'))
   const grep = await $.process
     .run(['git', 'grep', '--no-index', '--exclude-standard', '-nE', '(#|//|/[*]) ?(shortcut):'], { cwd: root })
     .catch(() => undefined)
   const rows = (grep?.stdout ?? '').split('\n').filter(l => SHORTCUT_MARKER.test(l))
   await update($, debtRows, () => rows.slice(0, 200))
+  return rows.length
 }
 
 export const register: Register = on => {
   let tools = 0
+  let agents = 0
 
   on('session.start', async ($, e, next) => {
     await $.command
       .register({ name: 'baron-debt-pane', description: 'Open the baron-forge shortcut-debt ledger as a live pane' })
       .catch(() => undefined)
+    await $.command
+      .register({ name: 'baron-update', description: 'Check/apply Claude Code + baron-forge plugin updates now (restart needed after)' })
+      .catch(() => undefined)
+
+    await clearSatisfiedPending($)
+    const last = (await $.store.get('lastUpdateCheck').catch(() => undefined)) as string | undefined
+    if (typeof last !== 'string' || Date.now() - Date.parse(last) > UPDATE_COOLDOWN_MS) {
+      await $.store.set('lastUpdateCheck', new Date().toISOString()).catch(() => undefined)
+      const result = await runUpdateCheck($).catch(() => undefined)
+      if (result?.pluginUpdated !== undefined) {
+        await $.store.set('updatePending', result.pluginUpdated).catch(() => undefined)
+        $.ui.toast(`baron-forge updated ${result.pluginUpdated.from} → ${result.pluginUpdated.to} — restart to load.`)
+      }
+      if (result?.cliMessage !== undefined) $.ui.toast(`Claude Code: ${result.cliMessage}`)
+    }
+
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -61,13 +147,29 @@ export const register: Register = on => {
     return { text: 'Debt ledger pane opened.' }
   }).catch(() => ({ text: 'Could not open the debt pane.' }))
 
+  on('command.run', { command: 'baron-update' }, async $ => {
+    await clearSatisfiedPending($)
+    await $.store.set('lastUpdateCheck', new Date().toISOString()).catch(() => undefined)
+    const result = await runUpdateCheck($).catch(() => undefined)
+    if (result === undefined) return { text: 'Update check failed — see debug log.' }
+    if (result.pluginUpdated !== undefined) await $.store.set('updatePending', result.pluginUpdated).catch(() => undefined)
+    const restartNote = result.pluginUpdated !== undefined ? `\n\nRestart needed to load baron-forge ${result.pluginUpdated.to}.` : ''
+    return { text: `${result.summary}${restartNote}` }
+  }).catch(() => ({ text: 'Update check failed — see debug log.' }))
+
   on('prompt.submit', ($, e, next) => {
     tools = 0
+    agents = 0
     return next(e)
   }).catch(($, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {
     tools += 1
+    if (e.tool === 'Agent') agents += 1
+
+    // Workflow can fan out many agents at once — the reverse-engineering skill's no-fanout
+    // rule calls for explicit opt-in, so surface every use rather than only counting agents.
+    if (e.tool === 'Workflow') $.ui.toast('Workflow started — check it was an explicit choice, not a default.')
 
     if (e.tool === 'Bash') {
       const ran = await next(e)
@@ -84,8 +186,13 @@ export const register: Register = on => {
       return ran
     }
 
-    if (e.tool === 'mcp__rea__open_binary') $.ui.status('rea: binary session open')
-    else if (e.tool === 'mcp__rea__close_binary') $.ui.status(undefined)
+    if (e.tool === 'mcp__rea__open_binary') {
+      $.ui.status('rea: binary session open')
+      await update($, band, b => ({ ...b, reaOpen: true }))
+    } else if (e.tool === 'mcp__rea__close_binary') {
+      $.ui.status(undefined)
+      await update($, band, b => ({ ...b, reaOpen: false }))
+    }
 
     return next(e)
   }).catch(($, e, next) => next(e))
@@ -94,7 +201,8 @@ export const register: Register = on => {
     if (e.agentId !== undefined) return next(e)
     const brainStale = await brainIsStale($)
     const { branch, dirty } = await gitInfo($)
-    await update($, band, b => ({ ...b, lastTools: tools, brainStale, branch, dirty }))
+    const debtCount = await refreshDebt($)
+    await update($, band, b => ({ ...b, lastTools: tools, brainStale, branch, dirty, debtCount, lastTurnAgents: agents }))
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -107,12 +215,19 @@ export const register: Register = on => {
     const turns = await $.session.turns().catch(() => 0)
     const testLabel = b.testState === 'none' ? '' : ` · tests ${b.testState}`
     const gitLabel = b.branch === '' ? '' : ` · ${b.branch}${b.dirty > 0 ? ` (${b.dirty} dirty)` : ''}`
+    const agentsLabel = b.lastTurnAgents > 0 ? ` · ${b.lastTurnAgents} agent${b.lastTurnAgents > 1 ? 's' : ''}` : ''
+    const reaLabel = b.reaOpen ? ' · rea open' : ''
+    const debtLabel = b.debtCount > 0 ? ` · ${b.debtCount} debt (/baron-debt-pane)` : ''
+    const pendingUpdate = (await $.store.get('updatePending').catch(() => undefined)) as
+      | { from: string; to: string }
+      | undefined
+    const updateLabel = pendingUpdate !== undefined ? ` · update ${pendingUpdate.from}→${pendingUpdate.to} ready — restart` : ''
 
     return (
       <Box>
         <Text dimColor>
-          [BARON-FORGE] turn {turns} · last turn {b.lastTools} tool calls{testLabel}{gitLabel}
-          {b.brainStale ? ' · brain stale — run /brain' : ''}{' '}
+          [BARON-FORGE] turn {turns} · last turn {b.lastTools} tool calls{agentsLabel}{testLabel}{gitLabel}
+          {reaLabel}{debtLabel}{updateLabel}{b.brainStale ? ' · brain stale — run /brain' : ''}{' '}
         </Text>
         <Button key="hide" label="Hide" onPress={() => update($, band, x => ({ ...x, hidden: true }))} />
       </Box>

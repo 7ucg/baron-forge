@@ -1,10 +1,39 @@
 # Baron Forge
 
-Globales Claude-Code-Plugin. Operator-Persona (knapp, entscheidet, führt aus), persistentes Memory, automatische Agent-Auswahl, Projekt-Brain-Injektion, und konsequente Token-Einsparung durch Fast-Path-Hooks.
+![Version](https://img.shields.io/badge/version-2.6.0-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+[![Validate](https://github.com/7ucg/baron-forge/actions/workflows/validate-plugin.yml/badge.svg)](https://github.com/7ucg/baron-forge/actions/workflows/validate-plugin.yml)
 
-## Inhalt (v2.2.0)
+Globales Claude-Code-Plugin. Operator-Persona (knapp, entscheidet, führt aus), persistentes Memory, automatische Agent-Auswahl, Projekt-Brain-Injektion, eine Status-UI über dem Prompt, und konsequente Token-Einsparung durch Fast-Path-Hooks.
 
-### Skills — 11 aktiv, 6 deaktiviert
+```text
+/plugin marketplace add https://github.com/7ucg/baron-forge
+/plugin install baron-forge@baron-forge-marketplace   # scope: user/global
+```
+
+Ausführlich inkl. headless/settings.json-Weg, Troubleshooting und Deinstall: **[INSTALL.md](INSTALL.md)**.
+
+## Inhaltsverzeichnis
+
+- [Inhalt (v2.6.0)](#inhalt-v260)
+  - [Skills](#skills--13-aktiv-6-deaktiviert)
+  - [Agents](#agents--14-isoliert--parallel-dispatchbar)
+  - [Commands](#commands)
+  - [Hooks](#hooks--vollautomatisch)
+  - [Bin-Scripts](#bin-scripts)
+  - [Band (UI über dem Prompt)](#band-ui-über-dem-prompt)
+  - [CI](#ci)
+- [Token-Einsparungen](#token-einsparungen)
+- [Installation](#installation-global-gilt-überall)
+- [Memory benutzen](#memory-benutzen)
+- [Projekt-Brain](#projekt-brain)
+- [Hinweis](#hinweis)
+
+---
+
+## Inhalt (v2.6.0)
+
+### Skills — 13 aktiv, 6 deaktiviert
 
 | Skill | Funktion |
 |-------|----------|
@@ -12,38 +41,42 @@ Globales Claude-Code-Plugin. Operator-Persona (knapp, entscheidet, führt aus), 
 | **model-policy** | Modellwahl für Agents/Workflows: Default haiku (Alias, nie gepinnt), Eskalation auf sonnet nur bei echtem Reasoning-Bedarf |
 | **compact** | Token-Effizienz: Tier-Notation, Diffs statt Full-Files, refs zu Batch-API/LLMLingua/Caching |
 | **memory** | Markdown-Store, auto-recall, proaktives Speichern |
-| **reverse-engineering** | rea (MCP) als Primär-Tool, CLI (apktool/jadx/ghidra/frida) nur als Fallback für Rebuild/Patch |
+| **reverse-engineering** | rea (MCP) als Primär-Tool, CLI (apktool/jadx/ghidra/frida) nur als Fallback für Rebuild/Patch; Tool-Discovery-Caching, Evidence-Export-Logging, No-Fanout-Guard gegen Workflow/Agent-Schwärme |
 | **protocols** | libsignal (X3DH/Double Ratchet), WhatsApp (Noise/binary-XMPP/wa-proto), protobuf, WebSocket/stanza |
 | **fullstack** | Rust/C/Node/Dart-Flutter/React, Cross-Bridges (napi/frb), npm publish |
 | **commit-work** | Conventional Commits, logisches Splitten, kein Co-Authored-By |
-| **humanizer** | Entfernt AI-Schreibmuster (auch inline in operator eingebaut) |
+| **humanizer** | Entfernt AI-Schreibmuster (30 Pattern-Kategorien), auch inline in operator eingebaut |
 | **dependency-updater** | taze/cargo-upgrade/pub upgrade Workflows |
-| **plugin-forge** | Claude-Code-Plugins erstellen, Manifeste, Marketplace |
+| **plugin-forge** | Claude-Code-Plugins erstellen, Manifeste, Marketplace, Versionsbumps |
+| **band-ops** | Konventionen der eigenen Band-UI-Mod (Atom/read/update, Pane/ContextMenu-Patterns) — lesen vor jeder Änderung an `hooks/band/register.tsx` |
+| **ui-design** | Dispatcht UI/UX/Layout-Aufgaben an die passende schon installierte Design-Skill (frontend-design, vectorlab-ux-skills, dataviz, ui-theme-designer, superdesign) statt Regeln zu duplizieren; plus Tool-Landschaft (Figma/Penpot, Flutter Material3, Tailwind/shadcn) |
 
 Deaktiviert (`.disabled`): `crafting-effective-readmes`, `mermaid-diagrams`, `database-schema-designer`, `qa-test-planner`, `ship-learn-next`, `skill-judge`
 
-### Agents — 12, isoliert + parallel dispatchbar
+### Agents — 14, isoliert + parallel dispatchbar
 
-| Agent | Wann |
-|-------|------|
-| `debugger` | Build/Test schlägt fehl, Stack Trace, falsches Verhalten |
-| `fixer` | Failing Build/Test bis Green treiben |
-| `code-reviewer` | Code reviewen ohne Fixes (CRITICAL/HIGH/MEDIUM/LOW) |
-| `test-writer` | Tests schreiben + laufen lassen bis grün |
-| `committer` | Stage + humanisierten Commit erstellen |
-| `refactor` | Ein Modul/Funktion refactorn, Tests bleiben grün |
-| `rust-analyst` | cargo check/clippy/audit/Perf |
-| `node-analyst` | Node.js/Baileys/Anthropic-SDK Audit |
-| `brain-builder` | `.baron-brain.md` schreiben/aktualisieren |
-| `re-analyst` | APK/.so/Binary Tiefenanalyse, Protokoll-RE |
-| `apk-unpacker` | APK/AAB dekompilieren, Struktur-Report |
-| `protocol-analyst` | Wire-Protokoll reverse engineeren |
+| Agent | Wann | Modell |
+|-------|------|--------|
+| `debugger` | Build/Test schlägt fehl, Stack Trace, falsches Verhalten | sonnet |
+| `fixer` | Failing Build/Test bis Green treiben | sonnet |
+| `code-reviewer` | Code reviewen ohne Fixes — correct/safe/scale/tested/fast/lean, konkrete Fälle, `Verdict:` + `Lean: -N lines` | sonnet |
+| `test-writer` | Tests schreiben + laufen lassen bis grün | sonnet |
+| `committer` | Stage + humanisierten Commit erstellen | haiku |
+| `refactor` | Ein Modul/Funktion refactorn, Tests bleiben grün | sonnet |
+| `rust-analyst` | cargo check/clippy/audit/Perf | haiku |
+| `node-analyst` | Node.js/Baileys/Anthropic-SDK Audit | sonnet |
+| `brain-builder` | `.baron-brain.md` schreiben/aktualisieren | sonnet |
+| `re-analyst` | APK/.so/Binary Tiefenanalyse, Protokoll-RE, rea-first | haiku |
+| `apk-unpacker` | APK/AAB dekompilieren, Struktur-Report, rea-first | haiku |
+| `protocol-analyst` | Wire-Protokoll reverse engineeren, rea-first für Captures | haiku |
+| `flutter-analyst` | Dart/Flutter Health-Check: analyze/test/format/null-safety/Lifecycle | haiku |
+| `frida-operator` | Live Frida-Instrumentierung: Pinning-Bypass, Hooks, Buffer-Dumps | sonnet |
 
-Automatische Auswahl über die Dispatch-Tabelle im `operator`-Skill — kein manuelles Benennen nötig.
+Automatische Auswahl über die Dispatch-Tabelle im `operator`-Skill — kein manuelles Benennen nötig. Modellwahl folgt der `model-policy`-Skill: Default haiku, Eskalation auf sonnet nur bei echtem Reasoning-Bedarf (Debugging, Security-Review, Refactor, Tests).
 
 ### Commands
 
-`/mem-save` `/mem-load` `/mem-set` `/re` `/fix` `/proto-decode` `/brain` `/debt`
+`/mem-save` `/mem-load` `/mem-set` `/re` `/fix` `/proto-decode` `/brain` `/debt` — plus `/baron-debt-pane` und `/baron-update`, vom Band-Mod zur Laufzeit registriert (Shortcut-Ledger als live Seitenleiste; Update-Check/-Apply für Claude Code CLI + Plugin-Cache on demand).
 
 ### Hooks — vollautomatisch
 
@@ -68,14 +101,19 @@ Self-Check: `bash bin/baron-doctor`
 
 `hooks/band/register.tsx` — eine Mod-Komponente (Claude-Code-eigenes Plugin-UI-Framework, kein externes Tool). State über `atom`/`read`/`update` (`claude-code`-Modul), Typ-Contract in `hooks/band/types.d.ts`. Check: `claude plugin validate plugins/baron-forge`.
 
-- **Statuszeile über dem Prompt**: `[BARON-FORGE]` mit Turn-Count, Tool-Calls des letzten Turns, Test-Status (`tests pass/fail`, erkannt an npm/cargo/pytest/flutter/dart-test-Kommandos), Git-Branch + Dirty-Count (`$.vcs.detect`/`$.vcs.status`, ohne Bash-Call), Warnung bei verwaistem `.baron-brain.md`. Ausblendbar per Button.
+- **Statuszeile über dem Prompt**: `[BARON-FORGE]` mit Turn-Count, Tool-Calls des letzten Turns, Agent-Spawns des letzten Turns, Test-Status (`tests pass/fail`, erkannt an npm/cargo/pytest/flutter/dart-test-Kommandos), Git-Branch + Dirty-Count (`$.vcs.detect`/`$.vcs.status`, ohne Bash-Call), `rea open`-Flag solange eine Binary-Session offen ist, `N debt`-Count (derselbe `shortcut:`-Grep wie `/debt`, einmal pro Turn), Warnung bei verwaistem `.baron-brain.md`. Ausblendbar per Button.
 - **Toast bei Deny**: Bash-Call von `baron-guard` o.ä. blockiert → Toast mit Begründung statt stillem Fehlschlag.
 - **Toast bei Test-Recovery**: Testlauf wechselt fail → pass → `Tests green again.`
-- **Statuszeile bei offener rea-Session**: `mcp__rea__open_binary`/`close_binary` setzen/löschen `rea: binary session open`.
+- **Toast bei Workflow-Start**: erinnert, dass Workflow/Agent-Fanout ein bewusstes Opt-in sein soll (no-fanout-Regel aus der reverse-engineering-Skill), statt nur Prosa zu bleiben.
 - **ContextMenu**: Rechtsklick auf Codeblock/markierten Text im Transkript → Button "Analyze with rea" füllt den Prompt mit einer RE-Analyse-Anfrage für den Snippet.
 - **Pane**: `/baron-debt-pane` öffnet eine live Seitenleiste mit allen `shortcut:`-Markern (dieselbe Quelle wie `/debt`).
+- **Auto-Update-Check**: bei `session.start`, höchstens alle 6h (Cooldown über `$.store`, plugin-/sessionübergreifend), läuft `claude plugin marketplace update` → `claude plugin update baron-forge@... -y --json` → `claude update`. Holt nur, was der Git-Remote schon hat — committed/pusht nie etwas selbst. Findet der Plugin-Update tatsächlich eine neue Version, landet `{from, to}` in `$.store` und erscheint als `update X→Y ready — restart` im Band, bis die nächste Session die neue Version tatsächlich geladen hat (geprüft über `$.plugin.root`). Manuell/sofort: `/baron-update`.
 
 Bewusst nicht gebaut: `$.store`/`model.classify` würden bestehende Systeme duplizieren (baron-mem, die statische Dispatch-Tabelle) bzw. zusätzliche Modellaufrufe pro Turn kosten — widerspricht dem Token-Sparziel.
+
+### CI
+
+`.github/workflows/validate-plugin.yml` — bei jedem Push/PR auf `main`: `claude plugin validate . --strict` (Marketplace) und `claude plugin validate plugins/baron-forge --strict` (Plugin). Fängt kaputte Manifeste/Mods vor dem Merge, statt dass eine stille Fehlkonfiguration erst live auffällt.
 
 ---
 
@@ -134,6 +172,10 @@ Die Skill-Namen waren redundant (SDK injiziert sie schon im system-reminder). En
 
 50+ Stop-Wörter (DE + EN) reduzieren False-Positive-Hits im Memory-Lookup. Weniger irrelevante Memory-Zeilen = weniger Token-Noise im Kontext. Typisch ~50–200 tok gespart pro relevanter Recall-Event.
 
+### Modellwahl (model-policy)
+
+Agents laufen per Default auf haiku statt sonnet/opus, außer die Aufgabe braucht nachweislich mehr Reasoning (Debugging, Security-Review, Refactor, Tests). Bei den mitgelieferten Agents sind das 5 von 12 auf haiku (`apk-unpacker`, `protocol-analyst`, `re-analyst`, `committer`, `rust-analyst`) — grob 70–90 % günstiger pro Call als derselbe Agent auf sonnet.
+
 ### Zusammenfassung
 
 | Bereich | Einsparung (typische Session) |
@@ -143,6 +185,7 @@ Die Skill-Namen waren redundant (SDK injiziert sie schon im system-reminder). En
 | Brain-Injektion vs. Exploration | ~15 000 tok |
 | Banner-Kürzung | ~70 tok |
 | Memory Stop-Word-Filter | 100–400 tok |
+| Modellwahl (haiku-first bei 5/12 Agents) | pro Call günstiger, nicht in tok/Session vergleichbar |
 | **Gesamt (grob)** | **~15 000–40 000 tok pro Session** |
 
 Der größte Hebel ist die Brain-Injektion — besonders bei Projekten mit vielen Dateien.
@@ -151,7 +194,7 @@ Der größte Hebel ist die Brain-Injektion — besonders bei Projekten mit viele
 
 ## Installation (global, gilt überall)
 
-> Schritt-für-Schritt mit Slash-Command + settings.json + Update/Deinstall: [INSTALL.md](INSTALL.md)
+> Schritt-für-Schritt mit Slash-Command + settings.json + Update/Troubleshooting/Deinstall: [INSTALL.md](INSTALL.md)
 
 ```text
 /plugin marketplace add https://github.com/7ucg/baron-forge
@@ -164,6 +207,14 @@ Prüfen:
 /plugin           # baron-forge enabled?
 /help             # commands sichtbar?
 baron-mem path    # Memory-Datei-Pfad
+```
+
+Headless/CLI-Äquivalent (z.B. nach einem Update):
+
+```bash
+claude plugin marketplace update baron-forge-marketplace
+claude plugin update baron-forge@baron-forge-marketplace
+claude plugin validate plugins/baron-forge   # Selbst-Check
 ```
 
 ---
@@ -190,7 +241,7 @@ Override: `BARON_FORGE_HOME=/pfad/zu/dir`.
 
 Wird automatisch bei jedem Session-Start injiziert. Der Brain-Builder erkennt Rust/Node/Dart/Python/Go/Android-Projekte, mappt Entry Points, Commands und Konventionen — alles unter 120 Zeilen.
 
-Wenn `Cargo.toml`, `package.json`, `pubspec.yaml` etc. bearbeitet werden, setzt `baron-quality` automatisch einen `.baron-brain-stale`-Marker. Beim nächsten Session-Start erscheint ein Hinweis.
+Wenn `Cargo.toml`, `package.json`, `pubspec.yaml` etc. bearbeitet werden, setzt `baron-quality` automatisch einen `.baron-brain-stale`-Marker. Beim nächsten Session-Start erscheint ein Hinweis — sichtbar auch direkt im Band über dem Prompt (`brain stale — run /brain`).
 
 ---
 

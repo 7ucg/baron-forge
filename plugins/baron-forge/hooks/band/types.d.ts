@@ -5,6 +5,9 @@ export type BandState = {
   testState: 'none' | 'pass' | 'fail'
   branch: string
   dirty: number
+  debtCount: number
+  reaOpen: boolean
+  lastTurnAgents: number
 }
 
 declare module 'claude-code' {
